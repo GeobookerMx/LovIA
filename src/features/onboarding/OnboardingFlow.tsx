@@ -32,7 +32,7 @@ export default function OnboardingFlow() {
       const { error: profileError } = await updateProfile({ onboarding_completed: true })
       if (profileError) throw new Error(profileError)
 
-      navigate('/home', { replace: true })
+      navigate('/journey', { replace: true })
     } catch {
       setError('No pudimos guardar tu elección. Comprueba tu conexión e inténtalo de nuevo.')
     } finally {

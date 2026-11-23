@@ -47,16 +47,16 @@ export default function SeasonalBanner() {
             <span className="seasonal-banner__eyebrow" style={{ color: '#FDE047', fontWeight: 600 }}>
               Edición Especial · Navidad 2026 ❄️
             </span>
-            <strong style={{ color: '#FFF' }}>Esta Navidad, cultiva la relación que sueñas 🎁</strong>
-            <span style={{ color: 'rgba(255,255,255,0.85)' }}>Descubre afinidades profundas, acuerdos y propósitos compartidos</span>
+            <strong style={{ color: '#FFF' }}>Esta Navidad, cuida tus relaciones 🎁</strong>
+            <span style={{ color: 'rgba(255,255,255,0.85)' }}>Elige un objetivo, practica una actividad breve y guarda tu avance</span>
           </div>
-          <Link className="seasonal-banner__action" to={user ? '/home' : '/register'} style={{
+          <Link className="seasonal-banner__action" to={user ? '/journey' : '/register'} style={{
             background: 'linear-gradient(135deg, #F59E0B, #EF4444)',
             color: '#FFF',
             border: 'none',
             fontWeight: 700
           }}>
-            Explorar LovIA <span aria-hidden="true">→</span>
+            Abrir Mi camino <span aria-hidden="true">→</span>
           </Link>
           <button type="button" className="seasonal-banner__close" aria-label="Cerrar banner navideño" onClick={() => {
             try { sessionStorage.setItem(DISMISSED_XMAS_KEY, '1') } catch { /* storage unavailable */ }

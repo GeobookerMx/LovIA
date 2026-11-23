@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CheckCircle, Clock, BookOpen, Brain, Heart, MessageCircle, Shield, Flame, Loader2, Wallet } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { isLessonAvailable } from '../../lib/lessonAvailability'
 import { useAuthStore } from '../../stores/authStore'
 import './ModulesPages.css'
 
@@ -58,23 +59,24 @@ export default function ModulesList() {
                 // 2. Obtener lecciones de la BD para contar lecciones por módulo
                 const { data: dbLessons, error: lessonsError } = await supabase
                     .from('growth_module_lessons')
-                    .select('id, module_id')
+                    .select('id, module_id, content_type, content_url')
 
                 if (lessonsError) throw lessonsError
 
                 // 3. Obtener el progreso del usuario
                 const { data: userProgress, error: progressError } = await supabase
                     .from('growth_progress')
-                    .select('lesson_id')
+                    .select('lesson_id, completed')
                     .eq('user_id', user!.id)
 
                 if (progressError) throw progressError
 
-                const completedLessonIds = new Set(userProgress?.map(p => p.lesson_id) || [])
+                const completedLessonIds = new Set(userProgress?.filter((row) => row.completed).map((row) => row.lesson_id) || [])
+                const availableLessons = (dbLessons ?? []).filter(isLessonAvailable)
 
                 // 4. Mapear y calcular progreso
                 const mapped: ModuleWithProgress[] = (dbMods || []).map(mod => {
-                    const lessons = dbLessons?.filter(l => l.module_id === mod.id) || []
+                    const lessons = availableLessons.filter(l => l.module_id === mod.id)
                     const totalLessons = lessons.length
                     
                     const completedLessons = lessons.filter(l => completedLessonIds.has(l.id)).length
@@ -86,7 +88,7 @@ export default function ModulesList() {
                         completed: progress === 100 && totalLessons > 0,
                         progress
                     }
-                })
+                }).filter((mod) => mod.lessonsCount > 0)
 
                 setModules(mapped)
             } catch (err) {
@@ -178,14 +180,6 @@ export default function ModulesList() {
                             <div className="modules-page__card-meta">
                                 <span><Clock size={12} /> {mod.duration}</span>
                                 <span><BookOpen size={12} /> {mod.lessonsCount} lecciones</span>
-                            </div>
-
-                            <div className="modules-page__card-author">
-                                📚 {mod.author}
-                            </div>
-
-                            <div className="modules-page__card-benefit">
-                                ✨ {mod.benefit}
                             </div>
 
                             {mod.progress > 0 && !mod.completed && (

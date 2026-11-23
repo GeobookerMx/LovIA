@@ -24,6 +24,7 @@ import './index.css'
 
 // ─── Lazy loaded: Onboarding ───
 const OnboardingFlow = lazy(() => import('./features/onboarding/OnboardingFlow'))
+const JourneyPage = lazy(() => import('./features/journey/JourneyPage'))
 
 // ─── Lazy loaded: Matching & Encounters ───
 const MatchesList = lazy(() => import('./features/user-dashboard/MatchesList'))
@@ -178,6 +179,7 @@ function AppRoutes() {
             {/* User Dashboard (with tab bar) */}
             <Route element={<UserLayout />}>
               <Route path="/home" element={<Home />} />
+              <Route path="/journey" element={<JourneyPage />} />
               <Route path="/radar" element={<SafeRadarGate />} />
               <Route path="/matches" element={<MatchesList />} />
               <Route path="/matches/:id" element={<MatchDetail />} />

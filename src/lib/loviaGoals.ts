@@ -12,21 +12,12 @@ export interface GoalOption {
 
 export const LOVIA_GOALS: GoalOption[] = [
   {
-    id: 'meet',
-    icon: '💞',
-    title: 'Quiero conocer personas',
-    description: 'Aclara lo que buscas y prepara un perfil que te represente.',
-    firstStep: 'Preparar mi perfil',
-    route: '/profile/edit',
-    reflection: '¿Qué te gustaría conocer de alguien antes de decidir si quieres conversar?',
-  },
-  {
     id: 'understand',
     icon: '🪞',
     title: 'Quiero comprenderme mejor',
     description: 'Explora tus valores, emociones y formas de relacionarte a tu ritmo.',
-    firstStep: 'Responder una Chispa',
-    route: '/spark',
+    firstStep: 'Empezar mi camino',
+    route: '/journey',
     reflection: '¿Qué necesitas sentir para estar a gusto en una relación?',
   },
   {
@@ -34,9 +25,18 @@ export const LOVIA_GOALS: GoalOption[] = [
     icon: '🌱',
     title: 'Quiero cuidar mi relación',
     description: 'Encuentra ideas para conversar, escuchar y expresar tus límites.',
-    firstStep: 'Abrir la Guía',
-    route: '/modules',
+    firstStep: 'Empezar mi camino',
+    route: '/journey',
     reflection: '¿Qué conversación te gustaría tener con más calma?',
+  },
+  {
+    id: 'meet',
+    icon: '💞',
+    title: 'Quiero conocer personas',
+    description: 'Aclara cómo quieres relacionarte antes de iniciar una conversación.',
+    firstStep: 'Conocer con intención',
+    route: '/journey',
+    reflection: '¿Qué te gustaría conocer de alguien antes de decidir si quieres conversar?',
   },
 ]
 

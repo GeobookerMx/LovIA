@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState, useEffect, useCallback, useRef } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle, PlayCircle, BookOpen, Clock, Award, ChevronDown, ChevronUp, X, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { isLessonAvailable } from '../../lib/lessonAvailability'
 import { useAuthStore } from '../../stores/authStore'
 import { trackEvent } from '../../lib/analytics'
 import './ModulesPages.css'
@@ -44,7 +45,12 @@ const typeLabels = {
 export default function ModuleDetail() {
     const navigate = useNavigate()
     const { moduleId } = useParams<{ moduleId: string }>()
+    const [searchParams] = useSearchParams()
+    const journeyLessonId = searchParams.get('lesson')
+    const fromJourney = searchParams.get('journey') === '1'
+    const openedLesson = useRef<string | null>(null)
     const { user, loadProfile } = useAuthStore()
+    const sensitiveAllowed = useAuthStore((state) => state.sensitiveConsent === true)
     
     const [module, setModule] = useState<ModuleData | null>(null)
     const [lessons, setLessons] = useState<Lesson[]>([])
@@ -89,10 +95,10 @@ export default function ModuleDetail() {
                 
             if (progressErr) throw progressErr
 
-            const completedIds = new Set(dbProgress?.map(p => p.lesson_id) || [])
+            const completedIds = new Set(dbProgress?.filter((row) => row.completed).map((row) => row.lesson_id) || [])
             
             // Las lecciones se pueden explorar en cualquier orden.
-            const mappedLessons = (dbLessons || []).map((les) => {
+            const mappedLessons = (dbLessons || []).filter(isLessonAvailable).map((les) => {
                 const completed = completedIds.has(les.id)
                 return {
                     ...les,
@@ -111,6 +117,14 @@ export default function ModuleDetail() {
     useEffect(() => {
         void fetchModuleDetails()
     }, [fetchModuleDetails])
+
+    useEffect(() => {
+        if (!journeyLessonId || openedLesson.current === journeyLessonId) return
+        const requestedLesson = lessons.find((lesson) => lesson.id === journeyLessonId)
+        if (!requestedLesson) return
+        openedLesson.current = journeyLessonId
+        setActiveLesson(requestedLesson)
+    }, [journeyLessonId, lessons])
 
     // Cargar respuesta de reflexión previa si la lección ya está completada
     useEffect(() => {
@@ -143,7 +157,7 @@ export default function ModuleDetail() {
                     user_id: user.id,
                     lesson_id: activeLesson.id,
                     completed: true,
-                    reflection_answer: activeLesson.content_type === 'reflection' ? reflectionInput : null,
+                    reflection_answer: activeLesson.content_type === 'reflection' && sensitiveAllowed ? reflectionInput.trim() || null : null,
                     completed_at: new Date().toISOString()
                 })
                 
@@ -160,6 +174,7 @@ export default function ModuleDetail() {
             
             // Cerrar reproductor modal
             setActiveLesson(null)
+            if (fromJourney) navigate('/journey')
         } catch (err) {
             console.error('[ModuleDetail] Error al guardar lección:', err)
             alert('Error al guardar tu progreso. Revisa tu conexión.')
@@ -180,7 +195,7 @@ export default function ModuleDetail() {
         return (
             <div className="module-detail">
                 <div className="module-detail__header">
-                    <button className="modules-page__back" onClick={() => navigate('/modules')}>
+                    <button className="modules-page__back" onClick={() => navigate(fromJourney ? '/journey' : '/modules')}>
                         <ArrowLeft size={20} />
                     </button>
                     <h2>Módulo no encontrado</h2>
@@ -200,7 +215,7 @@ export default function ModuleDetail() {
         <div className="module-detail">
             {/* Header */}
             <div className="module-detail__header">
-                <button className="modules-page__back" onClick={() => navigate('/modules')}>
+                <button className="modules-page__back" onClick={() => navigate(fromJourney ? '/journey' : '/modules')}>
                     <ArrowLeft size={20} />
                 </button>
                 <h2>{module.title}</h2>
@@ -353,6 +368,7 @@ export default function ModuleDetail() {
                                             onChange={e => setReflectionInput(e.target.value)}
                                             placeholder="Tómate unos minutos para profundizar en ti..."
                                             rows={4}
+                                            disabled={!sensitiveAllowed}
                                             style={{
                                                 width: '100%', padding: '12px 16px', borderRadius: 12,
                                                 background: 'var(--bg-deep)', border: '1px solid var(--border-subtle)',
@@ -361,6 +377,7 @@ export default function ModuleDetail() {
                                             }}
                                         />
                                     )}
+                                    {!sensitiveAllowed && <p>El guardado de respuestas personales está desactivado por tu elección de privacidad. Puedes completar la actividad sin escribir.</p>}
                                 </div>
                             )}
 
@@ -370,7 +387,7 @@ export default function ModuleDetail() {
                                     className="btn btn-primary" 
                                     style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', borderRadius: 12 }}
                                     onClick={handleCompleteLesson}
-                                    disabled={saving || (activeLesson.content_type === 'reflection' && !reflectionInput.trim())}
+                                    disabled={saving}
                                 >
                                     {saving ? (
                                         <><Loader2 size={18} className="animate-spin" /> Guardando...</>
@@ -382,9 +399,9 @@ export default function ModuleDetail() {
                                 <button 
                                     className="btn btn-secondary" 
                                     style={{ width: '100%', padding: '14px', borderRadius: 12 }}
-                                    onClick={() => setActiveLesson(null)}
+                                    onClick={() => { setActiveLesson(null); if (fromJourney) navigate('/journey') }}
                                 >
-                                    Cerrar Vista Previa
+                                    {fromJourney ? 'Volver a Mi camino' : 'Cerrar vista previa'}
                                 </button>
                             )}
                         </div>

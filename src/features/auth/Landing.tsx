@@ -32,11 +32,11 @@ export default function Landing() {
                         Lov<span className="text-gradient">IA!</span>
                     </h1>
                     <p className="landing__subtitle">
-                        Conoce personas con intención. Aprende a construir relaciones.
+                        Aprende a relacionarte con más claridad, a tu ritmo.
                     </p>
                     <p className="landing__description">
-                        Explora personas, aclara lo que buscas y practica comunicación,
-                        límites y acuerdos a tu ritmo.
+                        Elige un objetivo, realiza actividades de comunicación y reflexión,
+                        guarda tu avance y, si lo deseas, conoce personas.
                     </p>
                     <p className="landing__audience">Para personas adultas. Explorar personas y conversar requiere consentimiento y controles de seguridad.</p>
 
@@ -122,9 +122,9 @@ export default function Landing() {
                     <p>Empieza por lo que te interesa hoy. Las actividades de reflexión son opcionales y tus notas del diario son privadas.</p>
                 </div>
                 <div className="landing__paths">
-                    <div className="landing__path glass"><Heart size={24} /><h3>Quiero conocer personas</h3><p>Revisa tus conexiones y conversa sólo cuando exista autorización mutua.</p></div>
                     <div className="landing__path glass"><Brain size={24} /><h3>Quiero comprenderme mejor</h3><p>Usa la Guía, ejercicios y Mi Diario de forma voluntaria.</p></div>
                     <div className="landing__path glass"><Shield size={24} /><h3>Quiero cuidar mi relación</h3><p>Explora herramientas de comunicación sin aparecer por ello en descubrimiento.</p></div>
+                    <div className="landing__path glass"><Heart size={24} /><h3>Quiero conocer personas</h3><p>Revisa tus conexiones y conversa sólo cuando exista autorización mutua.</p></div>
                 </div>
             </section>
 

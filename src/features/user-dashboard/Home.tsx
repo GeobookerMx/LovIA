@@ -18,18 +18,16 @@ export default function Home() {
   const [goalError, setGoalError] = useState<string | null>(null)
   const [spark, setSpark] = useState<string | null>(null)
   const [showShare, setShowShare] = useState(false)
-  const [financeNoticeClosed, setFinanceNoticeClosed] = useState(false)
-
-  useEffect(() => {
-    try {
-      setFinanceNoticeClosed(user?.id ? localStorage.getItem(`lovia-finance-notice:${user.id}`) === 'closed' : false)
-    } catch {
-      setFinanceNoticeClosed(false)
-    }
-  }, [user?.id])
+  const [closedFinanceNoticeFor, setClosedFinanceNoticeFor] = useState<string | null>(null)
+  const financeNoticeClosed = (() => {
+    if (!user?.id) return false
+    if (closedFinanceNoticeFor === user.id) return true
+    try { return localStorage.getItem(`lovia-finance-notice:${user.id}`) === 'closed' }
+    catch { return false }
+  })()
 
   const closeFinanceNotice = () => {
-    setFinanceNoticeClosed(true)
+    setClosedFinanceNoticeFor(user?.id ?? null)
     try {
       if (user?.id) localStorage.setItem(`lovia-finance-notice:${user.id}`, 'closed')
     } catch { /* La invitación se cierra en esta sesión aunque el navegador bloquee almacenamiento. */ }
@@ -69,6 +67,17 @@ export default function Home() {
           <Share2 size={19} />
         </button>
       </header>
+
+      <section className="home__panel home__panel--goal" aria-labelledby="home-journey-heading">
+        <div className="home__section-heading">
+          <span className="home__section-icon" aria-hidden="true">🌱</span>
+          <div>
+            <h2 id="home-journey-heading">Continúa tu camino</h2>
+            <p>Practica una actividad breve y consulta el avance que guardaste en tu cuenta.</p>
+          </div>
+        </div>
+        <button type="button" onClick={() => navigate('/journey')}>Abrir Mi camino <ArrowRight size={17} aria-hidden="true" /></button>
+      </section>
 
       {!financeNoticeClosed && (
         <section className="home__finance-spotlight" aria-labelledby="home-finance-heading">
@@ -165,7 +174,7 @@ export default function Home() {
             <Gift size={24} style={{ color: '#FDE047' }} aria-hidden="true" />
             <div>
               <span className="home__eyebrow" style={{ color: '#FDE047' }}>🎄 Especial Fin de Año 2026</span>
-              <h2 id="home-xmas-heading" style={{ color: '#FFF' }}>Propósitos de pareja 2027</h2>
+              <h2 id="home-xmas-heading" style={{ color: '#FFF' }}>Propósitos para tus relaciones en 2027</h2>
               <p style={{ color: 'rgba(255,255,255,0.85)' }}>
                 Escribe tus deseos, límites sanos y metas afectivas para el año que viene.
               </p>

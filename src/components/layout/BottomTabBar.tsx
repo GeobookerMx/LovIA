@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Home, Heart, MapPin, BookOpen, User } from 'lucide-react'
-import { isRadarAvailable, isRadarDemoAvailable } from '../../lib/discoveryAvailability'
+import { Home, BookHeart, BookOpen, User, Route } from 'lucide-react'
 import './BottomTabBar.css'
 import { useEffect, useState } from 'react'
 import { isChristmasCampaign } from '../../lib/campaignDates'
@@ -11,17 +10,18 @@ interface Props {
 
 const tabs = [
     { path: '/home', icon: Home, label: 'Inicio' },
-    ...(isRadarAvailable || isRadarDemoAvailable ? [{ path: '/radar', icon: MapPin, label: isRadarAvailable ? 'Explorar' : 'Mapa demo' }] : []),
+    { path: '/journey', icon: Route, label: 'Mi camino' },
     { path: '/modules', icon: BookOpen, label: 'Guía' },
-    { path: '/matches', icon: Heart, label: 'Conexiones' },
+    { path: '/profile/journal', icon: BookHeart, label: 'Diario' },
     { path: '/profile', icon: User, label: 'Perfil' },
 ]
 
 function activeSection(path: string): string {
+    if (/^\/journey(\/|$)/.test(path)) return '/journey'
     if (/^\/(modules|guide|book|assessment|evaluations)(\/|$)/.test(path)) return '/modules'
+    if (path === '/profile/journal') return '/profile/journal'
     if (/^\/(profile|verification|selfie-verification|crisis)(\/|$)/.test(path)) return '/profile'
     if (/^\/(home|spark|community)(\/|$)/.test(path)) return '/home'
-    if (/^\/matches(\/|$)/.test(path)) return '/matches'
     return path
 }
 

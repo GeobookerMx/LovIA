@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isRadarAvailable } from '../../lib/discoveryAvailability'
-import { Zap, ChevronLeft, ChevronRight, Flame, Loader2 } from 'lucide-react'
+import { Zap, Flame, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import './SparkPage.css'
@@ -30,6 +30,8 @@ export default function SparkPage() {
     const [streak, setStreak] = useState(0)
     const [topPattern, setTopPattern] = useState<UserPattern | null>(null)
     const [showSuccess, setShowSuccess] = useState(false)
+    const [submitting, setSubmitting] = useState(false)
+    const [submitError, setSubmitError] = useState<string | null>(null)
 
     const loadTodayData = useCallback(async () => {
         try {
@@ -117,21 +119,23 @@ export default function SparkPage() {
     }, [user, loadTodayData])
 
     const handleSelectOption = async (index: number) => {
-        if (hasRespondedToday || !user || !spark) return
-
-        setSelectedOption(index)
-        setHasRespondedToday(true)
-        setStreak(s => s + 1)
-
-        try {
-            await supabase.from('spark_responses').insert({
+        if (hasRespondedToday || submitting || !user || !spark) return
+        setSubmitting(true)
+        setSubmitError(null)
+        const { error: responseError } = await supabase.from('spark_responses').insert({
                 user_id: user.id,
                 spark_id: spark.id,
                 selected_option: spark.options[index]
             })
-        } catch (error) {
-            console.warn('[Spark] Error guardando respuesta:', error)
+        if (responseError) {
+            setSubmitError('No pudimos guardar tu respuesta. Revisa tu conexión e inténtalo de nuevo.')
+            setSubmitting(false)
+            return
         }
+        setSelectedOption(index)
+        setHasRespondedToday(true)
+        setStreak(s => s + 1)
+        setSubmitting(false)
 
         // RPC de racha — silenciamos error para no bloquear el flujo
         try {
@@ -276,8 +280,8 @@ export default function SparkPage() {
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 280, margin: '0 auto' }}>
                         <button className="btn btn-primary" style={{ padding: '12px 20px', borderRadius: 12, fontSize: '0.9rem' }}
-                            onClick={() => navigate('/modules')}>
-                            📚 Continuar mis Módulos
+                            onClick={() => navigate('/journey')}>
+                            🌱 Continuar Mi camino
                         </button>
                         <button className="btn" style={{ padding: '12px 20px', borderRadius: 12, fontSize: '0.9rem',
                             background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
@@ -301,7 +305,7 @@ export default function SparkPage() {
                                     key={i}
                                     className={`spark-page__option glass ${selectedOption === i ? 'spark-page__option--selected' : ''}`}
                                     onClick={() => handleSelectOption(i)}
-                                    disabled={hasRespondedToday}
+                                    disabled={hasRespondedToday || submitting}
                                     style={selectedOption === i 
                                         ? { background: 'var(--love-rose)', color: 'white', borderColor: 'var(--love-rose)' } 
                                         : hasRespondedToday ? { opacity: 0.5 } : {}
@@ -316,23 +320,14 @@ export default function SparkPage() {
                                 ¡Respuesta guardada! ✔️
                             </p>
                         )}
-                    </div>
-
-                    <div className="spark-page__nav">
-                        <button className="spark-page__nav-btn glass" disabled={true} title="Anterior (próximamente)">
-                            <ChevronLeft size={18} />
-                        </button>
-                        <span className="spark-page__date">Hoy</span>
-                        <button className="spark-page__nav-btn glass" disabled={true} title="Siguiente (próximamente)">
-                            <ChevronRight size={18} />
-                        </button>
+                        {submitError && <p role="alert" style={{ color: 'var(--danger)', textAlign: 'center' }}>{submitError}</p>}
                     </div>
 
                     {/* Insight */}
                     {hasRespondedToday && topPattern && (
                         <div className="spark-page__insight glass animate-fade-in-up">
                             <h3>💡 Tu patrón</h3>
-                            <p>Tus respuestas recientes muestran que valoras profundamente los temas de <strong>{topPattern.category.toLowerCase()}</strong>.</p>
+                            <p>Has respondido con frecuencia preguntas sobre <strong>{topPattern.category.toLowerCase()}</strong>. Esto describe tus respuestas recientes, no tu personalidad.</p>
                         </div>
                     )}
                 </>
