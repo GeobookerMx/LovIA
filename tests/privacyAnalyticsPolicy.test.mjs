@@ -24,7 +24,7 @@ test('analytics and sensitive-write policies enforce opt-in and ownership',async
  for(const table of ['growth_progress','journal_entries','assessments_raw','assessment_answers']){
    await db.exec(`ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY; GRANT SELECT,INSERT,UPDATE,DELETE ON public.${table} TO authenticated; CREATE POLICY own ON public.${table} FOR ALL TO authenticated USING(user_id=auth.uid()) WITH CHECK(user_id=auth.uid());`);
  }
- await db.exec(await readFile(new URL('../supabase/migrations/20261227025600_lovia_privacy_analytics.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261230002703_lovia_privacy_analytics.sql',import.meta.url),'utf8'));
  const as=async(id,fn,role='authenticated')=>{await db.exec('SET ROLE '+role); await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[id??'']);try{return await fn()}finally{await db.exec('RESET ROLE')}};
  const denied=async f=>assert.rejects(f,e=>e.code==='42501');
  const event=(id,type='module_started',props='{}')=>db.query('insert into public.analytics_events(user_id,event_type,properties) values($1,$2,$3::jsonb)',[id,type,props]);

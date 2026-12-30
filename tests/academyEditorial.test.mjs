@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
-const fixture = new URL('../supabase/migrations/20261227025451_academy_editorial_modules.sql',import.meta.url)
+const fixture = new URL('../supabase/migrations/20261230002524_academy_editorial_modules.sql',import.meta.url)
 const admin='00000000-0000-4000-8000-000000000001',user='00000000-0000-4000-8000-000000000002'
 test('curriculum seed preserves lesson IDs, drafts and admin-only editing/aggregates',async t=>{
  const db=new PGlite();t.after(()=>db.close())
