@@ -60,14 +60,14 @@ test('structured data is valid JSON and does not invent customer ratings', () =>
 })
 
 test('public guides have content without client JavaScript and working internal links', () => {
-  const allowedPaths = new Set([...pages.keys(), '/register', '/demo/mapa', '/public-guides.css', '/favicon.svg'])
+  const allowedPaths = new Set([...pages.keys(), '/register', '/demo/mapa', '/modules/ie', '/modules/cnv', '/modules/regulation', '/modules/attachment', '/modules/sexuality', '/modules/conflict', '/modules/compatibility', '/public-guides.css', '/favicon.svg'])
   const disallowed = read('public/robots.txt').split('\n').filter(line => line.startsWith('Disallow: ')).map(line => line.slice(10).trim())
   const titles = new Set()
   for (const page of publicPages) {
     const html = renderPublicPage(page)
     assert.equal((html.match(/<h1>/g) ?? []).length, 1)
     assert.ok(html.includes('<main id="content">'))
-    assert.ok(html.includes('2026-11-12') || html.includes('November 12, 2026'))
+    assert.ok(html.includes(page.publishedOn || '2026-11-12') || html.includes('November 12, 2026'))
     assert.ok(!/<script[^>]+src=/i.test(html), `${page.path}: content must not need app JavaScript`)
     assert.ok(!titles.has(page.title))
     titles.add(page.title)
@@ -98,4 +98,22 @@ test('public account entry pages expose noindex without a robots crawl block', (
     assert.ok(!robots.includes(`Disallow: ${path}`), `${path}: crawler must be able to see noindex`)
     assert.ok(!read('public/sitemap.xml').includes(`${origin}${path}</loc>`))
   }
+})
+
+
+test('growth module public pages are bilingual, educational and have both storefronts', () => {
+  const guides = publicPages.filter(page => page.type === 'Article')
+  assert.equal(guides.length, 14)
+  const modules = new Set()
+  for (const page of guides) {
+    const html = renderPublicPage(page)
+    const module = html.match(/href="\/modules\/([a-z]+)"/)?.[1]
+    assert.ok(module)
+    modules.add(module)
+    assert.ok(html.includes('https://apps.apple.com/mx/app/lovia-i-evolucion-de-parejas/id6761621432'))
+    assert.ok(html.includes('https://play.google.com/store/apps/details?id=mx.lovia.app'))
+    assert.ok(!/<(?:form|textarea|input)\b/i.test(html))
+    assert.ok(html.includes('2026-12-27'))
+  }
+  assert.deepEqual([...modules].sort(), ['attachment','cnv','compatibility','conflict','ie','regulation','sexuality'])
 })

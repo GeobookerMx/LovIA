@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import './AdminPages.css'
+import AcademyEditor from './AcademyEditor'
 
 interface BookCard {
     id: string
@@ -32,6 +33,7 @@ const EMPTY_CARD: Omit<BookCard, 'id' | 'updated_at'> = {
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 export default function ContentManager() {
+    const [activeSection, setActiveSection] = useState<'book'|'academy'>('academy')
     const [cards, setCards] = useState<BookCard[]>([])
     const [loading, setLoading] = useState(true)
     const [editId, setEditId] = useState<string | null>(null)   // null = nuevo
@@ -133,10 +135,15 @@ export default function ContentManager() {
     return (
         <div className="admin-page">
             <div className="admin-page__header">
-                <h1>Panel Editorial · Libro</h1>
-                <p>Gestión de tarjetas de lectura de «Evolución de las Relaciones de Pareja» — los cambios se reflejan en la app al instante.</p>
+                <h1>Panel Editorial · LovIA</h1>
+                <p>Gestiona la Academia y las tarjetas del libro «Evolución de las Relaciones de Pareja».</p>
             </div>
 
+            <nav aria-label="Secciones editoriales" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                <button className={`admin-btn ${activeSection==='academy'?'admin-btn--primary':''}`} onClick={()=>setActiveSection('academy')}>Academia LovIA</button>
+                <button className={`admin-btn ${activeSection==='book'?'admin-btn--primary':''}`} onClick={()=>setActiveSection('book')}>Libro</button>
+            </nav>
+            {activeSection==='academy' ? <AcademyEditor/> : <>
             {/* KPIs */}
             <div className="admin-kpi-grid">
                 <div className="admin-kpi glass">
@@ -334,6 +341,7 @@ export default function ContentManager() {
                     se entrecomillan automáticamente en la UI. Cualquier cambio tiene efecto inmediato en producción.
                 </p>
             </div>
+            </>}
         </div>
     )
 }

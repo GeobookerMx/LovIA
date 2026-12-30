@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
 import { signInWithGoogle, signInWithApple } from '../../lib/socialAuth'
@@ -10,6 +10,7 @@ import SocialSignInButton from './SocialSignInButton'
 import { isIOS } from '../../lib/platform'
 import { LEGAL_VERSION } from '../../lib/legalConsentPolicy'
 import { recordLegalAcceptance } from '../../lib/legalConsent'
+import { authLink, postAuthDestination, rememberAuthNext, takeNativeAuthError } from '../../lib/authNavigation'
 import './Auth.css'
 
 export default function Register() {
@@ -28,6 +29,14 @@ export default function Register() {
     const [oauthLoading, setOauthLoading] = useState<'google' | 'apple' | null>(null)
     const { signUp, user, initialized } = useAuthStore()
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const requested = searchParams.get('next')
+    useEffect(() => { rememberAuthNext(requested) }, [requested])
+    useEffect(() => {
+        const display = () => { const message = takeNativeAuthError(); if (message) setError(message) }
+        display(); window.addEventListener('lovia-auth-error', display)
+        return () => window.removeEventListener('lovia-auth-error', display)
+    }, [])
 
     useEffect(() => {
         trackEvent('signup_started')
@@ -42,10 +51,10 @@ export default function Register() {
             .then(({ data, error }) => {
                 if (!active) return
                 if (error) { setError('No pudimos cargar tu perfil. Inténtalo de nuevo.'); return }
-                navigate(data?.onboarding_completed ? '/home' : '/onboarding', { replace: true })
+                navigate(postAuthDestination(Boolean(data?.onboarding_completed), requested), { replace: true })
             })
         return () => { active = false }
-    }, [user, initialized, navigate, legalAccepted, sensitiveDataAccepted])
+    }, [user, initialized, navigate, legalAccepted, sensitiveDataAccepted, requested])
 
     const passwordChecks = {
         length: password.length >= 8,
@@ -76,7 +85,7 @@ export default function Register() {
 
         setSubmitting(true)
         try {
-            const result = await signUp(email, password, name, {
+            const result = await signUp(email.trim(), password, name.trim(), {
                 version: LEGAL_VERSION,
                 acceptedAt: new Date().toISOString(),
                 sensitiveDataAccepted,
@@ -99,7 +108,7 @@ export default function Register() {
             if (!result.needsEmailConfirmation) trackEvent('signup_completed')
             setNeedsEmailConfirmation(result.needsEmailConfirmation)
             setSuccess(true)
-            if (!result.needsEmailConfirmation) setTimeout(() => navigate('/onboarding'), 1500)
+            // El efecto de sesión decide el destino; no competir con un temporizador.
         } catch {
             setError('No pudimos crear tu cuenta. Revisa tu conexión e inténtalo de nuevo.')
         } finally {
@@ -123,8 +132,9 @@ export default function Register() {
             }
             // En nativo: appUrlOpen en main.tsx completa el flujo.
             // En web: redirige a /auth/callback?next=/onboarding.
-        } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : 'Error al iniciar sesión.')
+        } catch {
+            console.warn('[LovIA] No se pudo iniciar OAuth.')
+            setError('No pudimos completar el acceso. Inténtalo de nuevo o usa correo y contraseña.')
         } finally {
             setOauthLoading(null)
         }
@@ -144,7 +154,7 @@ export default function Register() {
                             ? 'Si recibes un mensaje de LovIA, confirma tu correo para entrar. Después inicia sesión.'
                             : '¡Bienvenido/a a LovIA! Entrando a tu cuenta...'}
                     </p>
-                    {needsEmailConfirmation && <Link to="/login" className="btn btn-primary">Ir a iniciar sesión</Link>}
+                    {needsEmailConfirmation && <Link to={authLink('/login', requested || undefined)} className="btn btn-primary">Ir a iniciar sesión</Link>}
                 </div>
             </div>
         )
@@ -320,7 +330,7 @@ export default function Register() {
 
                 <div className="auth-card__footer">
                     <p>
-                        ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+                        ¿Ya tienes cuenta? <Link to={authLink('/login', requested || undefined)}>Inicia sesión</Link>
                     </p>
                 </div>
             </div>

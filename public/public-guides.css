@@ -22,3 +22,6 @@ footer { padding-block: 1.5rem 3rem; border-top: 1px solid #6e4a89; }
 footer a { display: inline-block; padding-block: .5rem; }
 .skip { position: absolute; top: .5rem; left: .5rem; transform: translateY(-200%); z-index: 2; padding: .6rem; background: #fff; color: #210e32; }
 .skip:focus { transform: translateY(0); }
+
+.app-store-badge { display: inline-block; line-height: 0; vertical-align: middle; margin: 10px 16px 10px 0; }
+.app-store-badge img { display: block; height: 48px; width: auto; }

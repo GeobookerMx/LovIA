@@ -4,6 +4,7 @@ export const ANALYTICS_EVENTS = [
   'test_completed', 'readiness_generated', 'radar_unlocked',
   'module_started', 'module_completed', 'improvement_plan_opened',
   'chat_opened', 'error_submit', 'error_camera', 'error_profile_save',
+  'session_active', 'login_completed', 'onboarding_completed',
 ] as const
 
 export type AnalyticsEvent = typeof ANALYTICS_EVENTS[number]

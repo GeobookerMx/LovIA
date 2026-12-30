@@ -78,7 +78,91 @@
 # El dominio canónico se maneja automáticamente desde el panel de Netlify.
 # No agregar redirección de dominio aquí para evitar bucles (loops) con la configuración del panel.
 
+[[redirects]]
+  from   = "/recursos/gestion-de-emociones-intensas"
+  to     = "/recursos/gestion-de-emociones-intensas.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/managing-intense-emotions"
+  to     = "/en/resources/managing-intense-emotions.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/recursos/inteligencia-emocional"
+  to     = "/recursos/inteligencia-emocional.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/emotional-intelligence"
+  to     = "/en/resources/emotional-intelligence.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/recursos/comunicacion-no-violenta"
+  to     = "/recursos/comunicacion-no-violenta.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/nonviolent-communication"
+  to     = "/en/resources/nonviolent-communication.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/recursos/estilos-de-apego"
+  to     = "/recursos/estilos-de-apego.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/attachment-styles"
+  to     = "/en/resources/attachment-styles.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/recursos/sexualidad-consciente"
+  to     = "/recursos/sexualidad-consciente.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/consent-and-sexuality"
+  to     = "/en/resources/consent-and-sexuality.html"
+  status = 200
+  force  = true
+
 # ── SPA fallback (React Router) ───────────────────────────────────────────────
+[[redirects]]
+  from   = "/recursos/conflictos-y-reparacion"
+  to     = "/recursos/conflictos-y-reparacion.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/conflict-and-repair"
+  to     = "/en/resources/conflict-and-repair.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/recursos/compatibilidad-y-proyecto-de-vida"
+  to     = "/recursos/compatibilidad-y-proyecto-de-vida.html"
+  status = 200
+  force  = true
+
+[[redirects]]
+  from   = "/en/resources/compatibility-and-life-plans"
+  to     = "/en/resources/compatibility-and-life-plans.html"
+  status = 200
+  force  = true
+
 [[redirects]]
   from   = "/*"
   to     = "/index.html"

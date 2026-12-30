@@ -16,6 +16,7 @@
  * - Deep link `lovia://auth/callback` configurado en Xcode (Info.plist) y Android (AndroidManifest)
  */
 import { supabase } from './supabase'
+import { trackEvent } from './analytics'
 import { isIOS, isNative } from './platform'
 
 // ── URL Helpers ──────────────────────────────────────────────────────────────
@@ -94,13 +95,14 @@ export async function signInWithApple(): Promise<void> {
       }
 
       console.log('[Apple Sign In] Intercambiando idToken con Supabase...')
-      const { error } = await supabase.auth.signInWithIdToken({
+      const { data, error } = await supabase.auth.signInWithIdToken({
         provider: 'apple',
         token: result.idToken,
         nonce: rawNonce, // Enviamos el nonce original (sin hashear) a Supabase
       })
 
       if (error) throw error
+      if (data.session?.user) void trackEvent('login_completed')
       console.log('[Apple Sign In] Sesión nativa establecida.')
     } catch (err: unknown) {
       console.error('[Apple Sign In] Error en el flujo nativo.')

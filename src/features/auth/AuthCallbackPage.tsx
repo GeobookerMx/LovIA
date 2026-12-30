@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { trackEvent } from '../../lib/analytics'
+import { authLink, postAuthDestination } from '../../lib/authNavigation'
 import { Loader2, AlertCircle } from 'lucide-react'
 
 function wantsAdmin(next: string | null): boolean {
@@ -17,6 +19,7 @@ export default function AuthCallbackPage() {
   const [searchParams] = useSearchParams()
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const callbackEvidence = searchParams.has('code') || hashParams.has('access_token')
   const providerError = searchParams.get('error_description') || hashParams.get('error_description')
     || searchParams.get('error') || hashParams.get('error')
   const visibleError = providerError
@@ -43,6 +46,7 @@ export default function AuthCallbackPage() {
           navigated = true
           subscription.unsubscribe()
           console.log('[LovIA] AuthCallback: sesión recibida.')
+          if (event === 'SIGNED_IN' && callbackEvidence) void trackEvent('login_completed')
 
           if (wantsAdmin(searchParams.get('next'))) {
             navigate('/admin', { replace: true })
@@ -56,7 +60,7 @@ export default function AuthCallbackPage() {
                 setErrorMsg('Entraste a tu cuenta, pero no pudimos cargar tu perfil. Vuelve a intentarlo.')
                 return
               }
-              navigate(profile?.onboarding_completed ? '/home' : '/onboarding', { replace: true })
+              navigate(postAuthDestination(Boolean(profile?.onboarding_completed), searchParams.get('next')), { replace: true })
             })
         }, 0)
       }
@@ -98,6 +102,7 @@ export default function AuthCallbackPage() {
         navigated = true
         subscription.unsubscribe()
         console.log('[LovIA] AuthCallback: sesión verificada.')
+        if (callbackEvidence) void trackEvent('login_completed')
 
         if (wantsAdmin(searchParams.get('next'))) {
           navigate('/admin', { replace: true })
@@ -117,7 +122,7 @@ export default function AuthCallbackPage() {
           return
         }
 
-        const destination = profile?.onboarding_completed ? '/home' : '/onboarding'
+        const destination = postAuthDestination(Boolean(profile?.onboarding_completed), searchParams.get('next'))
         console.log('[LovIA] AuthCallback: navegando a', destination)
         navigate(destination, { replace: true })
 
@@ -134,7 +139,7 @@ export default function AuthCallbackPage() {
       active = false
       subscription.unsubscribe()
     }
-  }, [navigate, searchParams, providerError])
+  }, [navigate, searchParams, providerError, callbackEvidence])
 
 
   if (visibleError) {
@@ -154,7 +159,7 @@ export default function AuthCallbackPage() {
         <AlertCircle size={40} color="var(--love-rose, #FF4D6D)" />
         <p style={{ fontSize: '1rem', color: 'var(--text-secondary, #aaa)' }}>{visibleError}</p>
         <button
-          onClick={() => navigate('/login', { replace: true })}
+          onClick={() => navigate(authLink('/login'), { replace: true })}
           style={{
             marginTop: '0.5rem',
             padding: '0.75rem 1.5rem',

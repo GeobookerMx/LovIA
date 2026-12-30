@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
+import { trackEvent } from '../../lib/analytics'
 import { signInWithGoogle, signInWithApple } from '../../lib/socialAuth'
 import { Mail, Lock, ArrowRight, Eye, EyeOff, AlertCircle } from 'lucide-react'
 import SocialSignInButton from './SocialSignInButton'
 import { isIOS } from '../../lib/platform'
+import { authLink, postAuthDestination, rememberAuthNext, takeNativeAuthError } from '../../lib/authNavigation'
 import './Auth.css'
 
 export default function Login() {
@@ -17,6 +19,14 @@ export default function Login() {
     const [oauthLoading, setOauthLoading] = useState<'google' | 'apple' | null>(null)
     const { signIn, user, initialized } = useAuthStore()
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const requested = searchParams.get('next')
+    useEffect(() => { rememberAuthNext(requested) }, [requested])
+    useEffect(() => {
+        const display = () => { const message = takeNativeAuthError(); if (message) setError(message) }
+        display(); window.addEventListener('lovia-auth-error', display)
+        return () => window.removeEventListener('lovia-auth-error', display)
+    }, [])
     // Un solo destino para contraseña y OAuth. La sesión actualizada por Supabase
     // decide la navegación también cuando iOS regresa desde el navegador nativo.
     useEffect(() => {
@@ -30,23 +40,24 @@ export default function Login() {
                     setSubmitting(false)
                     return
                 }
-                navigate(data?.onboarding_completed ? '/home' : '/onboarding', { replace: true })
+                navigate(postAuthDestination(Boolean(data?.onboarding_completed), requested), { replace: true })
             })
         return () => { active = false }
-    }, [user, initialized, navigate])
+    }, [user, initialized, navigate, requested])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setError(null)
         setSubmitting(true)
         try {
-            const result = await signIn(email, password)
+            const result = await signIn(email.trim(), password)
 
             if (result.error) {
                 setError(result.error)
                 setSubmitting(false)
                 return
             }
+            void trackEvent('login_completed')
         } catch {
             console.error('[LovIA] Error inesperado en inicio de sesión.')
             setError('Error al iniciar sesión. Por favor intenta de nuevo.')
@@ -144,7 +155,7 @@ export default function Login() {
                             </>
                         )}
                     </button>
-                    <p className="auth-card__footer"><Link to="/recover">¿Olvidaste tu contraseña?</Link></p>
+                    <p className="auth-card__footer"><Link to={authLink('/recover', requested || undefined)}>¿Olvidaste tu contraseña?</Link></p>
                 </form>
 
                 <div className="auth-divider">
@@ -167,7 +178,7 @@ export default function Login() {
                 </div>
 
                 <p className="auth-card__footer">
-                    ¿No tienes cuenta? <Link to="/register">Crear cuenta</Link>
+                    ¿No tienes cuenta? <Link to={authLink('/register', requested || undefined)}>Crear cuenta</Link>
                 </p>
             </div>
         </div>

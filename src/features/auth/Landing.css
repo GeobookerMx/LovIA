@@ -561,3 +561,8 @@
 .landing__finance-feature a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-top: .5rem; padding: .7rem 1rem; border: 1px solid #f4bcf3; border-radius: .7rem; color: #210e32; background: #f4bcf3; font-weight: 800; text-decoration: none; }
 .landing__finance-feature a:hover, .landing__finance-feature a:focus-visible { background: #fff; }
 .landing__finance-feature :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Original Apple badge, no modification to the artwork. */
+.landing__app-store { display: inline-block; line-height: 0; margin: 10px; border-radius: 8px; }
+.landing__app-store img { display: block; height: 56px; width: auto; }
+.landing__app-store:focus-visible { outline: 3px solid #e4d3ff; outline-offset: 4px; }

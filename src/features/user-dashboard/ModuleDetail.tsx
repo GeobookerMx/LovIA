@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CheckCircle, PlayCircle, BookOpen, Clock, Award, ChevronDown, ChevronUp, X, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuthStore } from '../../stores/authStore'
 import { trackEvent } from '../../lib/analytics'
+import { parseAcademySources, PUBLIC_MODULE_RESOURCES, reflectionForSave, safeAcademyUrl } from '../../lib/academyContent'
 import './ModulesPages.css'
 
 interface Lesson {
@@ -17,6 +18,7 @@ interface Lesson {
     description: string
     rich_content?: string
     completed?: boolean
+    source_links?: unknown
 }
 
 interface ModuleData {
@@ -45,11 +47,14 @@ export default function ModuleDetail() {
     const navigate = useNavigate()
     const { moduleId } = useParams<{ moduleId: string }>()
     const { user, loadProfile } = useAuthStore()
+    const sensitiveAllowed = useAuthStore(state => state.sensitiveConsent === true)
     
     const [module, setModule] = useState<ModuleData | null>(null)
     const [lessons, setLessons] = useState<Lesson[]>([])
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
+    const [loadError, setLoadError] = useState(false)
+    const [saveError, setSaveError] = useState('')
     
     const [expandedLesson, setExpandedLesson] = useState<string | null>(null)
     const [activeLesson, setActiveLesson] = useState<Lesson | null>(null)
@@ -61,6 +66,7 @@ export default function ModuleDetail() {
     const fetchModuleDetails = useCallback(async () => {
         if (!user || !moduleId) return
         setLoading(true)
+        setLoadError(false)
         try {
             // 1. Cargar módulo
             const { data: dbMod, error: modErr } = await supabase
@@ -77,6 +83,7 @@ export default function ModuleDetail() {
                 .from('growth_module_lessons')
                 .select('*')
                 .eq('module_id', moduleId)
+                .eq('publication_status', 'published')
                 .order('order_index', { ascending: true })
                 
             if (lessonsErr) throw lessonsErr
@@ -84,12 +91,12 @@ export default function ModuleDetail() {
             // 3. Cargar progreso del usuario
             const { data: dbProgress, error: progressErr } = await supabase
                 .from('growth_progress')
-                .select('*')
+                .select('lesson_id, completed')
                 .eq('user_id', user.id)
                 
             if (progressErr) throw progressErr
 
-            const completedIds = new Set(dbProgress?.map(p => p.lesson_id) || [])
+            const completedIds = new Set(dbProgress?.filter(p => p.completed).map(p => p.lesson_id) || [])
             
             // Las lecciones se pueden explorar en cualquier orden.
             const mappedLessons = (dbLessons || []).map((les) => {
@@ -103,6 +110,7 @@ export default function ModuleDetail() {
             setLessons(mappedLessons)
         } catch (err) {
             console.error('[ModuleDetail] Error loading detail:', err)
+            setLoadError(true)
         } finally {
             setLoading(false)
         }
@@ -112,29 +120,25 @@ export default function ModuleDetail() {
         void fetchModuleDetails()
     }, [fetchModuleDetails])
 
-    // Cargar respuesta de reflexión previa si la lección ya está completada
+    // Never fetch or show stored reflection unless the current account has opted in.
+    // Completion without text remains available; discard unsaved input on close/revocation.
     useEffect(() => {
-        if (activeLesson && activeLesson.completed) {
-            supabase
-                .from('growth_progress')
-                .select('reflection_answer')
-                .eq('user_id', user!.id)
-                .eq('lesson_id', activeLesson.id)
-                .maybeSingle()
-                .then(({ data }) => {
-                    if (data?.reflection_answer) {
-                        setSavedReflection(data.reflection_answer)
-                    }
-                })
-        } else {
-            setSavedReflection(null)
-            setReflectionInput('')
+        let current = true
+        setSavedReflection(null)
+        setReflectionInput('')
+        setSaveError('')
+        if (user && sensitiveAllowed && activeLesson?.completed && activeLesson.content_type === 'reflection') {
+            void supabase.from('growth_progress').select('reflection_answer')
+                .eq('user_id', user.id).eq('lesson_id', activeLesson.id).maybeSingle()
+                .then(({ data }) => { if (current) setSavedReflection(data?.reflection_answer || null) })
         }
-    }, [activeLesson, user])
+        return () => { current = false }
+    }, [activeLesson, user, sensitiveAllowed])
 
     const handleCompleteLesson = async () => {
         if (!user || !activeLesson) return
         setSaving(true)
+        setSaveError('')
         try {
             // Guardar progreso en growth_progress
             const { error } = await supabase
@@ -143,7 +147,7 @@ export default function ModuleDetail() {
                     user_id: user.id,
                     lesson_id: activeLesson.id,
                     completed: true,
-                    reflection_answer: activeLesson.content_type === 'reflection' ? reflectionInput : null,
+                    reflection_answer: reflectionForSave(sensitiveAllowed, activeLesson.content_type, reflectionInput),
                     completed_at: new Date().toISOString()
                 })
                 
@@ -153,7 +157,7 @@ export default function ModuleDetail() {
             trackEvent('module_completed', { moduleId: activeLesson.module_id, lessonId: activeLesson.id })
 
             // Actualizar el progreso personal después de guardar la lección.
-            await loadProfile()
+            await Promise.allSettled([loadProfile()])
             
             // Recargar detalles de lecciones en la vista
             await fetchModuleDetails()
@@ -162,7 +166,7 @@ export default function ModuleDetail() {
             setActiveLesson(null)
         } catch (err) {
             console.error('[ModuleDetail] Error al guardar lección:', err)
-            alert('Error al guardar tu progreso. Revisa tu conexión.')
+            setSaveError('No pudimos guardar tu progreso. Revisa tu conexión o tus preferencias de privacidad. Puedes completar sin escribir texto.')
         } finally {
             setSaving(false)
         }
@@ -175,6 +179,8 @@ export default function ModuleDetail() {
             </div>
         )
     }
+
+    if (loadError) return <div className="module-detail"><p role="alert">No pudimos cargar este módulo. Tu progreso no se ha modificado.</p><button className="btn btn-secondary" onClick={() => void fetchModuleDetails()}>Reintentar</button></div>
 
     if (!module) {
         return (
@@ -209,7 +215,7 @@ export default function ModuleDetail() {
             {/* Hero */}
             <div className="module-detail__hero glass-strong animate-fade-in-up" style={{ borderLeft: `3px solid ${module.color}` }}>
                 <div className="module-detail__hero-meta">
-                    <span><Clock size={14} /> {totalDuration} min total</span>
+                    <span><Clock size={14} /> {totalDuration} min estimados</span>
                     <span><BookOpen size={14} /> {lessons.length} lecciones</span>
                     <span><CheckCircle size={14} /> {completedLessons}/{lessons.length}</span>
                 </div>
@@ -226,12 +232,14 @@ export default function ModuleDetail() {
             {/* Editorial context pending source review */}
             <div className="module-detail__science glass animate-fade-in-up" style={{ animationDelay: '0.1s' }}>
                 <h3>Sobre este módulo</h3>
-                <p>Explora las lecciones que te resulten útiles. Completarlas es opcional y el porcentaje solo indica tu avance aquí.</p>
+                <p>Explora teoría, situaciones y prácticas a tu ritmo. Completarlas es opcional y el porcentaje solo indica tu avance aquí. Este contenido es educativo; no diagnostica ni sustituye atención profesional.</p>
+                {PUBLIC_MODULE_RESOURCES[module.id] && <a className="academy-link" href={'https://lovia.com.mx' + PUBLIC_MODULE_RESOURCES[module.id]} target="_blank" rel="noopener noreferrer">Leer y compartir guía pública ↗</a>}
             </div>
 
             {/* Lessons */}
             <div className="module-detail__lessons">
                 <h3>Lecciones</h3>
+                {lessons.length === 0 && <p>Este módulo aún no tiene lecciones publicadas.</p>}
                 {lessons.map((lesson, i) => {
                     const isExpanded = expandedLesson === lesson.id
 
@@ -282,32 +290,14 @@ export default function ModuleDetail() {
             {/* Lesson Modal (Dynamic Content Player) */}
             {activeLesson && (
                 <div className="legal-overlay animate-fade-in" style={{ zIndex: 9999 }}>
-                    <div className="legal-modal glass-strong animate-slide-up" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
+                    <div className="legal-modal glass-strong animate-slide-up" role="dialog" aria-modal="true" aria-label={activeLesson.title} style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
                         
                         {/* Media Header Player */}
-                        <div style={{ background: '#000', width: '100%', height: activeLesson.content_type === 'video' ? '220px' : '80px', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                            {activeLesson.content_type === 'video' && activeLesson.content_url ? (
-                                <iframe 
-                                    width="100%" 
-                                    height="100%" 
-                                    src={activeLesson.content_url} 
-                                    title={activeLesson.title} 
-                                    frameBorder="0" 
-                                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
-                                    allowFullScreen
-                                    style={{ border: 'none' }}
-                                />
-                            ) : activeLesson.content_type === 'audio' ? (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                                    <PlayCircle size={36} color="var(--love-rose)" />
-                                    <span style={{ color: 'white', fontSize: '0.85rem' }}>Audio de Introspección</span>
-                                </div>
-                            ) : (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                    <BookOpen size={24} color="var(--love-warm)" />
-                                    <span style={{ color: 'white', fontSize: '0.85rem', fontWeight: 600 }}>Contenido educativo</span>
-                                </div>
-                            )}
+                        <div style={{ background: '#000', width: '100%', height: '80px', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <BookOpen size={24} color="var(--love-warm)" />
+                                <span style={{ color: 'white', fontSize: '0.85rem', fontWeight: 600 }}>Academia LovIA</span>
+                            </div>
                             <button 
                                 onClick={() => setActiveLesson(null)} 
                                 style={{ position: 'absolute', top: 12, right: 12, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', borderRadius: '50%', padding: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -332,13 +322,28 @@ export default function ModuleDetail() {
                                 )}
                             </div>
 
+                            {safeAcademyUrl(activeLesson.content_url) && (
+                                <a className="academy-link" href={safeAcademyUrl(activeLesson.content_url)!} target="_blank" rel="noopener noreferrer">
+                                    {activeLesson.content_type === 'audio' ? 'Escuchar recurso externo' : 'Abrir recurso multimedia externo'} ↗
+                                </a>
+                            )}
+                            {parseAcademySources(activeLesson.source_links).length > 0 && (
+                                <section className="academy-sources">
+                                    <h3>Fuentes y lectura recomendada</h3>
+                                    {parseAcademySources(activeLesson.source_links).map(source => (
+                                        <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.label} ↗</a>
+                                    ))}
+                                </section>
+                            )}
                             {/* Reflection Input Form */}
                             {activeLesson.content_type === 'reflection' && (
                                 <div style={{ margin: '20px 0' }}>
                                     <label style={{ display: 'block', fontWeight: 600, marginBottom: 8, fontSize: '0.9rem' }}>
-                                        Escribe tus pensamientos / respuestas aquí:
+                                        Reflexión personal (opcional):
                                     </label>
-                                    {activeLesson.completed ? (
+                                    {!sensitiveAllowed ? (
+                                        <p>Guardar texto es opcional y requiere tu autorización de datos sensibles. Puedes completar esta lección sin escribir. <Link to="/profile/legal">Revisar privacidad</Link>.</p>
+                                    ) : activeLesson.completed ? (
                                         <div style={{
                                             padding: 16, background: 'rgba(255,255,255,0.03)',
                                             border: '1px solid var(--border-subtle)', borderRadius: 12,
@@ -349,6 +354,7 @@ export default function ModuleDetail() {
                                         </div>
                                     ) : (
                                         <textarea
+                                            aria-label="Reflexión personal opcional" maxLength={4000}
                                             value={reflectionInput}
                                             onChange={e => setReflectionInput(e.target.value)}
                                             placeholder="Tómate unos minutos para profundizar en ti..."
@@ -364,18 +370,19 @@ export default function ModuleDetail() {
                                 </div>
                             )}
 
+                            {saveError && <p role="alert" className="academy-error">{saveError}</p>}
                             {/* Completion Action Button */}
                             {!activeLesson.completed ? (
                                 <button 
                                     className="btn btn-primary" 
                                     style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', padding: '14px', borderRadius: 12 }}
                                     onClick={handleCompleteLesson}
-                                    disabled={saving || (activeLesson.content_type === 'reflection' && !reflectionInput.trim())}
+                                    disabled={saving}
                                 >
                                     {saving ? (
                                         <><Loader2 size={18} className="animate-spin" /> Guardando...</>
                                     ) : (
-                                        <><CheckCircle size={18} /> Completar lección y marcar avance</>
+                                        <><CheckCircle size={18} /> {activeLesson.content_type === 'reflection' && !reflectionForSave(sensitiveAllowed, activeLesson.content_type, reflectionInput) ? 'Completar sin guardar texto' : 'Completar lección y marcar avance'}</>
                                     )}
                                 </button>
                             ) : (

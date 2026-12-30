@@ -51,6 +51,17 @@ export default function Landing() {
                         </Link>
                         {isWeb() && (
                             <a
+                                href="https://apps.apple.com/mx/app/lovia-i-evolucion-de-parejas/id6761621432"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="landing__app-store"
+                                aria-label="Descargar LovIA en App Store para iPhone o iPad (abre una pestaña nueva)"
+                            >
+                                <img src="/brand/app-store-es-mx.svg" alt="Descargar en App Store" width="120" height="40" />
+                            </a>
+                        )}
+                        {isWeb() && (
+                            <a
                                 href="https://play.google.com/store/apps/details?id=mx.lovia.app"
                                 target="_blank"
                                 rel="noopener noreferrer"

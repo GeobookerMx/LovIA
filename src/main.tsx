@@ -2,6 +2,17 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { Capacitor } from '@capacitor/core'
+import { supabase } from './lib/supabase'
+import { trackEvent } from './lib/analytics'
+import { clearRecoverySession, markRecoverySession, reportNativeAuthError } from './lib/authNavigation'
+
+// Capture web recovery before route components mount.
+if (!Capacitor.isNativePlatform()) {
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY' && session?.user) markRecoverySession(session.user.id)
+    if (event === 'SIGNED_OUT') clearRecoverySession()
+  })
+}
 
 // ── Observabilidad en Release ─────────────────────────────────────────────────
 // Captura errores JS no manejados para ayudar a diagnosticar rechazos de App Review.
@@ -43,7 +54,6 @@ if (Capacitor.isNativePlatform()) {
         processedCallbacks.add(callbackId)
         console.log('[LovIA] [DeepLink] Callback recibido.')
 
-        const { supabase } = await import('./lib/supabase')
         const { Browser }  = await import('@capacitor/browser')
  
         console.log('[LovIA] [DeepLink] Parseando URL...')
@@ -53,12 +63,16 @@ if (Capacitor.isNativePlatform()) {
         const code = urlObj.searchParams.get('code')
         if (code) {
           console.log('[LovIA] [DeepLink] Código PKCE detectado.')
-          const { error } = await supabase.auth.exchangeCodeForSession(code)
+          const { data, error } = await supabase.auth.exchangeCodeForSession(code)
           console.log('[LovIA] [DeepLink] Intentando cerrar Browser...')
           await Browser.close().catch(() => console.warn('[LovIA] No se pudo cerrar el navegador.'))
           if (error) {
             console.error('[LovIA] [DeepLink] Falló el intercambio PKCE.')
+            reportNativeAuthError()
           } else {
+            const recovery = (data as typeof data & { redirectType?: string }).redirectType === 'PASSWORD_RECOVERY'
+            if (recovery && data.user) { markRecoverySession(data.user.id); window.location.hash = '/recover' }
+            else if (data.session?.user) void trackEvent('login_completed')
             console.log('[LovIA] [DeepLink] Sesión PKCE establecida con éxito ✅')
           }
           return
@@ -85,22 +99,27 @@ if (Capacitor.isNativePlatform()) {
  
         if (access_token && refresh_token) {
           console.log('[LovIA] [DeepLink] Tokens OAuth detectados. setSession iniciando...')
-          const { error } = await supabase.auth.setSession({ access_token, refresh_token })
+          const { data, error } = await supabase.auth.setSession({ access_token, refresh_token })
           await Browser.close().catch(() => console.warn('[LovIA] No se pudo cerrar el navegador.'))
           if (error) {
             console.error('[LovIA] [DeepLink] Falló la sesión OAuth.')
+            reportNativeAuthError()
           } else {
+            if (params.get('type') === 'recovery' && data.user) { markRecoverySession(data.user.id); window.location.hash = '/recover' }
+            else if (data.session?.user && params.get('type') !== 'signup') void trackEvent('login_completed')
             console.log('[LovIA] [DeepLink] Sesión OAuth establecida con éxito ✅')
           }
         } else {
           const errorDesc = params.get('error_description') || params.get('error')
           if (errorDesc) {
             console.warn('[LovIA] [DeepLink] OAuth regresó con error del proveedor.')
+            reportNativeAuthError()
           }
           await Browser.close().catch(() => console.warn('[LovIA] No se pudo cerrar el navegador.'))
         }
       } catch {
         console.error('[LovIA] [DeepLink] No se pudo procesar el callback.')
+        reportNativeAuthError()
       } finally {
         processingUrl = null
       }

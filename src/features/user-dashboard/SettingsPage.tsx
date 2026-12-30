@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Eye, User, Shield, Trash2, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useSettingsStore } from '../../stores/settingsStore'
+import { loadAnalyticsPreference, setAnalyticsPreference } from '../../lib/analytics'
 import { useAuthStore } from '../../stores/authStore'
 import { supabase } from '../../lib/supabase'
 import { parseDeletionRequestReceipt, type DeletionRequestReceipt } from './accountDeletionStatus'
@@ -16,7 +16,22 @@ export default function SettingsPage() {
 
 function SettingsContent({ userId }: { userId: string | undefined }) {
     const navigate = useNavigate()
-    const settings = useSettingsStore()
+    const [analyticsAllowed, setAnalyticsAllowed] = useState(false)
+    const [analyticsBusy, setAnalyticsBusy] = useState(true)
+    const [analyticsError, setAnalyticsError] = useState('')
+    useEffect(() => {
+        let active = true
+        if (!userId) { setAnalyticsBusy(false); return }
+        void loadAnalyticsPreference(userId).then(allowed => { if (active) setAnalyticsAllowed(allowed) }).catch(() => { if (active) setAnalyticsError('No pudimos comprobar tu elección. No enviaremos eventos sin autorización registrada.') }).finally(() => { if (active) setAnalyticsBusy(false) })
+        return () => { active = false }
+    }, [userId])
+    const toggleAnalytics = async () => {
+        if (!userId || analyticsBusy) return
+        setAnalyticsBusy(true); setAnalyticsError('')
+        try { const allowed = await setAnalyticsPreference(userId,!analyticsAllowed); setAnalyticsAllowed(allowed) }
+        catch { setAnalyticsError('No pudimos confirmar el cambio. Revisa la conexión y vuelve a intentarlo.') }
+        finally { setAnalyticsBusy(false) }
+    }
     const [confirmation, setConfirmation] = useState('')
     const [isSending, setIsSending] = useState(false)
     const [showDelete, setShowDelete] = useState(false)
@@ -62,7 +77,8 @@ function SettingsContent({ userId }: { userId: string | undefined }) {
             <h3 className="settings-section__title">Privacidad</h3>
             {userId && <LegalPreferences userId={userId} />}
             <div className="settings-item glass"><div className="settings-item__left"><Eye size={18} className="settings-item__icon" /><div><div className="settings-item__label">Visibilidad del perfil</div><p className="settings-item__desc">El control de visibilidad requiere verificación en el servidor y aún no está disponible aquí. Contacta a soporte si necesitas ocultar tu perfil.</p></div></div></div>
-            <div className="settings-item glass"><div className="settings-item__left"><Shield size={18} className="settings-item__icon" /><div><div className="settings-item__label">Enviar métricas de uso</div><p className="settings-item__desc">Eventos básicos asociados a tu cuenta, sin contenido íntimo. Se guarda en este dispositivo y está desactivado por defecto.</p></div></div><button type="button" className={`toggle ${settings.anonymousData ? 'toggle--active' : ''}`} onClick={() => settings.toggle('anonymousData')} aria-label="Enviar métricas de uso" aria-pressed={settings.anonymousData}><span className="toggle__knob" /></button></div>
+            <div className="settings-item glass"><div className="settings-item__left"><Shield size={18} className="settings-item__icon" /><div><div className="settings-item__label">Enviar métricas de uso</div><p className="settings-item__desc">Eventos básicos asociados a tu cuenta, sin contenido íntimo. Elección opcional de esta cuenta, desactivada por defecto. Puedes cambiarla en cualquier momento.</p></div></div><button type="button" className={`toggle ${analyticsAllowed ? 'toggle--active' : ''}`} disabled={!userId || analyticsBusy || Boolean(analyticsError)} onClick={() => void toggleAnalytics()} aria-label="Enviar métricas de uso" aria-pressed={analyticsAllowed}><span className="toggle__knob" /></button></div>
+            {analyticsError && <p role="alert">{analyticsError} <button type="button" onClick={() => { setAnalyticsBusy(true); setAnalyticsError(''); if (userId) void loadAnalyticsPreference(userId).then(setAnalyticsAllowed).catch(() => setAnalyticsError('No pudimos consultar tu elección.')).finally(() => setAnalyticsBusy(false)) }}>Reintentar</button></p>}
         </section>
         <section className="settings-section" aria-label="Cuenta">
             <h3 className="settings-section__title">Cuenta</h3>

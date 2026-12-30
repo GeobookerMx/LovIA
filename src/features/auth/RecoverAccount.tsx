@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Capacitor } from '@capacitor/core'
 import { supabase } from '../../lib/supabase'
+import { authLink, clearRecoverySession, isRecoverySession, markRecoverySession, rememberAuthNext } from '../../lib/authNavigation'
 import './Auth.css'
 
 export default function RecoverAccount() {
@@ -10,29 +11,36 @@ export default function RecoverAccount() {
   const [canReset, setCanReset] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [searchParams] = useSearchParams()
+  const requested = searchParams.get('next')
+  useEffect(() => { rememberAuthNext(requested) }, [requested])
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') setCanReset(true)
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' && session?.user) { markRecoverySession(session.user.id); setCanReset(true) }
+      if (event === 'SIGNED_OUT') { clearRecoverySession(); setCanReset(false) }
     })
-    if (new URLSearchParams(window.location.search).get('mode') === 'reset') {
-      supabase.auth.getSession().then(({ data }) => setCanReset(Boolean(data.session)))
-    }
-    return () => subscription.unsubscribe()
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active || !data.session) return
+      if (isRecoverySession(data.session.user.id)) setCanReset(true)
+    })
+    return () => { active = false; subscription.unsubscribe() }
   }, [])
 
   const requestReset = async (event: React.FormEvent) => {
     event.preventDefault()
     setBusy(true)
-    const origin = Capacitor.isNativePlatform() ? import.meta.env.VITE_RECOVERY_WEB_ORIGIN : window.location.origin
-    if (!origin || !String(origin).startsWith('https://')) {
+    const native = Capacitor.isNativePlatform()
+    const origin = window.location.origin
+    if (!native && !origin.startsWith('https://')) {
       setMessage('La recuperación necesita un sitio web HTTPS configurado para este entorno.')
       setBusy(false)
       return
     }
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${origin}/recover?mode=reset`,
+        redirectTo: native ? 'lovia://auth/callback' : `${origin}/recover?mode=reset`,
       })
       setMessage(error ? 'No pudimos enviar el enlace. Inténtalo de nuevo.' : 'Si la cuenta existe, recibirás un enlace de recuperación. Revisa también spam.')
     } catch {
@@ -46,10 +54,13 @@ export default function RecoverAccount() {
     event.preventDefault()
     setBusy(true)
     try {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || !isRecoverySession(user.id)) { setCanReset(false); setMessage('El enlace ha expirado. Solicita uno nuevo.'); return }
       const { error } = await supabase.auth.updateUser({ password })
       setMessage(error ? 'El enlace expiró o la contraseña no pudo actualizarse. Solicita otro enlace.' : 'Contraseña actualizada. Ya puedes iniciar sesión.')
       if (!error) {
         setPassword('')
+        clearRecoverySession()
         setCanReset(false)
       }
     } catch {
@@ -79,7 +90,7 @@ export default function RecoverAccount() {
             <button className="auth-card__submit" disabled={busy}>Enviar enlace</button>
           </form>
         )}
-        <p className="auth-card__footer"><Link to="/login">Volver a iniciar sesión</Link></p>
+        <p className="auth-card__footer"><Link to={authLink('/login', requested || undefined)}>Volver a iniciar sesión</Link></p>
       </div>
     </div>
   )

@@ -58,19 +58,19 @@ export default function ModulesList() {
                 // 2. Obtener lecciones de la BD para contar lecciones por módulo
                 const { data: dbLessons, error: lessonsError } = await supabase
                     .from('growth_module_lessons')
-                    .select('id, module_id')
+                    .select('id, module_id').eq('publication_status', 'published')
 
                 if (lessonsError) throw lessonsError
 
                 // 3. Obtener el progreso del usuario
                 const { data: userProgress, error: progressError } = await supabase
                     .from('growth_progress')
-                    .select('lesson_id')
+                    .select('lesson_id, completed')
                     .eq('user_id', user!.id)
 
                 if (progressError) throw progressError
 
-                const completedLessonIds = new Set(userProgress?.map(p => p.lesson_id) || [])
+                const completedLessonIds = new Set(userProgress?.filter(p => p.completed).map(p => p.lesson_id) || [])
 
                 // 4. Mapear y calcular progreso
                 const mapped: ModuleWithProgress[] = (dbMods || []).map(mod => {
@@ -118,13 +118,13 @@ export default function ModulesList() {
                 <button className="modules-page__back" onClick={() => navigate('/profile/improvement')}>
                     <ArrowLeft size={20} />
                 </button>
-                <h2>Módulos de Crecimiento</h2>
+                <h2>Academia LovIA</h2>
             </div>
 
             {/* Stats */}
             <div className="modules-page__stats animate-fade-in-up">
                 <div className="modules-page__stat glass">
-                    <span className="modules-page__stat-value">{modules.length + 1}</span>
+                    <span className="modules-page__stat-value">{modules.filter(m => m.lessonsCount > 0).length + 1}</span>
                     <span className="modules-page__stat-label">Módulos</span>
                 </div>
                 <div className="modules-page__stat glass">
@@ -159,7 +159,7 @@ export default function ModulesList() {
                     </span>
                     <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                {modules.map((mod) => (
+                {modules.filter(mod => mod.lessonsCount > 0).map((mod) => (
                     <button
                         key={mod.id}
                         className={`modules-page__card glass ${mod.completed ? 'modules-page__card--completed' : ''}`}

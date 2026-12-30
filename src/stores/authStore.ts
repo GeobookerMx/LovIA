@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { Capacitor } from '@capacitor/core'
 import { supabase } from '../lib/supabase'
 import { useEvaluationStore } from './evaluationStore'
 import { useSubscriptionStore } from './subscriptionStore'
@@ -147,9 +148,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ loading: true })
         try {
         const { data, error } = await supabase.auth.signUp({
-            email,
+            email: email.trim(),
             password,
             options: {
+                emailRedirectTo: Capacitor.isNativePlatform() ? 'lovia://auth/callback' : window.location.origin + '/auth/callback',
                 data: {
                     alias: name,
                     full_name: name,
@@ -177,7 +179,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         set({ loading: true })
         try {
         const { data, error } = await supabase.auth.signInWithPassword({
-            email,
+            email: email.trim(),
             password,
         })
         if (error) return { error: error.message }

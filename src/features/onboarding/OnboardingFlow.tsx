@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { trackEvent } from '../../lib/analytics'
 import { LOVIA_GOALS, readLoviaGoal, type LoviaGoal } from '../../lib/loviaGoals'
 import { useAuthStore } from '../../stores/authStore'
+import { finishOnboardingDestination } from '../../lib/authNavigation'
 import './Onboarding.css'
 
 export default function OnboardingFlow() {
@@ -32,7 +34,8 @@ export default function OnboardingFlow() {
       const { error: profileError } = await updateProfile({ onboarding_completed: true })
       if (profileError) throw new Error(profileError)
 
-      navigate('/home', { replace: true })
+      void trackEvent('onboarding_completed')
+      navigate(finishOnboardingDestination(), { replace: true })
     } catch {
       setError('No pudimos guardar tu elección. Comprueba tu conexión e inténtalo de nuevo.')
     } finally {
