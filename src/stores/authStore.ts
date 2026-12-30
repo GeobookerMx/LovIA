@@ -23,7 +23,7 @@ interface AuthState {
     signOut: () => Promise<void>
     setSensitiveConsent: (userId: string, allowed: boolean) => void
     loadProfile: () => Promise<void>
-    updateProfile: (updates: EditableProfilePatch) => Promise<{ error: string | null }>
+    updateProfile: (updates: EditableProfilePatch, expectedOwnerId?: string) => Promise<{ error: string | null }>
 }
 
 type EditableProfilePatch = Partial<Pick<PublicProfile,
@@ -230,10 +230,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
     },
 
-    updateProfile: async (updates) => {
+    updateProfile: async (updates, expectedOwnerId) => {
+        const intendedOwner = expectedOwnerId ?? get().user?.id
+        if (!intendedOwner || get().user?.id !== intendedOwner) return { error: 'La sesión cambió antes de guardar.' }
         try {
             const { data: { user } } = await supabase.auth.getUser()
-            if (!user) return { error: 'No user logged in' }
+            if (!user || user.id !== intendedOwner || get().user?.id !== intendedOwner) return { error: 'La sesión cambió antes de guardar.' }
 
             // Aceptar solo campos editables; las columnas privilegiadas se protegen
             // además con permisos y triggers de base de datos.

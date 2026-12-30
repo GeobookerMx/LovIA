@@ -54,7 +54,7 @@ export default function UsersManager() {
             <div className="admin-page__header">
                 <div>
                     <h1>Gestión de Usuarios</h1>
-                    <p>{users.length} usuarios registrados en la plataforma</p>
+                    <p>{loadError ? "No disponible" : `${users.length} usuarios registrados · ${users.filter(u => !u.onboarding_completed).length} con inicio pendiente`}</p>
                 </div>
                 <button className="admin-refresh-btn" onClick={fetchUsers} title="Recargar">
                     <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
@@ -95,7 +95,7 @@ export default function UsersManager() {
                     <thead>
                         <tr>
                             <th>Usuario</th>
-                            <th>Onboarding</th>
+                            <th>Bienvenida inicial</th>
                             <th>Registro</th>
                             <th>Backend</th>
                         </tr>
@@ -116,7 +116,7 @@ export default function UsersManager() {
                                 </td>
                                 <td>
                                     <span className="admin-freq-badge" data-level={u.onboarding_completed ? 'high' : 'low'}>
-                                        {u.onboarding_completed ? 'Completado' : 'Pendiente'}
+                                        {u.onboarding_completed ? 'Inicio completado' : 'Inicio pendiente'}
                                     </span>
                                     {u.status === 'banned' && <span className="admin-freq-badge" style={{ background: 'var(--danger)', color: 'white', marginLeft: '8px' }}>Baneado</span>}
                                 </td>

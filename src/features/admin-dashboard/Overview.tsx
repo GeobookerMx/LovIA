@@ -63,7 +63,8 @@ export default function Overview() {
     const kpis = [
         { label: 'Usuarios registrados', value: counts.users, icon: Users },
         { label: 'Registros en 24 horas', value: counts.new24h, icon: Users },
-        { label: 'Onboarding completado', value: counts.onboarding, icon: Users },
+        { label: 'Inicio completado', value: counts.onboarding, icon: Users },
+        { label: 'Inicio pendiente', value: counts.users == null || counts.onboarding == null || counts.onboarding > counts.users ? null : counts.users - counts.onboarding, icon: Users },
         { label: 'Conexiones activas', value: counts.matches, icon: Heart },
         { label: 'Reportes pendientes', value: counts.pendingReports, icon: ShieldAlert },
     ]
@@ -96,6 +97,7 @@ export default function Overview() {
 
             <div className="admin-table-wrap glass">
                 <h2>Registros recientes</h2>
+                <p>Inicio pendiente significa que la cuenta existe, pero todavía no terminó la bienvenida. No indica que el correo esté sin confirmar ni que el acceso haya fallado.</p>
                 <table className="admin-table">
                     <thead><tr><th>Alias</th><th>Inicio</th><th>Registro</th></tr></thead>
                     <tbody>
@@ -104,7 +106,7 @@ export default function Overview() {
                         ) : recentUsers.map((user) => (
                             <tr key={user.id}>
                                 <td>{user.alias || 'Sin alias'}</td>
-                                <td>{user.onboarding_completed ? 'Completado' : 'Pendiente'}</td>
+                                <td>{user.onboarding_completed ? 'Inicio completado' : 'Inicio pendiente'}</td>
                                 <td>{new Date(user.created_at).toLocaleDateString('es-MX')}</td>
                             </tr>
                         ))}

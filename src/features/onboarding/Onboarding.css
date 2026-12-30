@@ -658,3 +658,7 @@
     color: var(--text-secondary);
     line-height: 1.6;
 }
+
+.onboarding__skip { display: block; margin: .65rem auto 0; padding: .7rem .9rem; min-height: 44px; color: var(--text-secondary); background: transparent; text-decoration: underline; border: 0; cursor: pointer; }
+.onboarding__skip:focus-visible { outline: 2px solid var(--love-rose); outline-offset: 3px; }
+.onboarding__skip:disabled { opacity: .6; cursor: wait; }
